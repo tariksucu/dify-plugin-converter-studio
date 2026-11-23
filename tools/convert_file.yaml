@@ -1,0 +1,146 @@
+identity:
+  name: convert_file
+  author: converterstudio
+  label:
+    en_US: Convert File
+    zh_Hans: 转换文件
+    ja_JP: ファイルを変換
+    pt_BR: Converter arquivo
+description:
+  human:
+    en_US: Convert a file to another format, for example DOCX to PDF, HEIC to JPG, MOV to MP4, MP4 to MP3, PDF to Word or XLSX to CSV. The result comes back as a Dify file.
+    zh_Hans: 将文件转换为其他格式，例如 DOCX 转 PDF、HEIC 转 JPG、MOV 转 MP4、MP4 转 MP3、PDF 转 Word 或 XLSX 转 CSV。结果以 Dify 文件返回。
+    ja_JP: ファイルを別の形式に変換します。例：DOCX から PDF、HEIC から JPG、MOV から MP4、MP4 から MP3、PDF から Word、XLSX から CSV。結果は Dify ファイルとして返されます。
+    pt_BR: Converta um arquivo para outro formato, por exemplo DOCX para PDF, HEIC para JPG, MOV para MP4, MP4 para MP3, PDF para Word ou XLSX para CSV. O resultado volta como um arquivo do Dify.
+  llm: Converts one file to another format with Converter Studio and returns the converted file. Give a public link to the file as 'file_url' (in a workflow the file can come as 'file' instead), and the target format as its ID or extension, such as pdf, docx, jpg, png, webp, mp4, mp3, txt, csv or epub. A plain-text result also comes back as text. Call list_formats to see which formats a file converts to.
+parameters:
+  - name: file
+    type: file
+    required: false
+    form: llm
+    label:
+      en_US: File
+      zh_Hans: 文件
+      ja_JP: ファイル
+      pt_BR: Arquivo
+    human_description:
+      en_US: The file to convert. Leave it empty to use File URL instead.
+      zh_Hans: 要转换的文件。留空则改用文件 URL。
+      ja_JP: 変換するファイル。空欄の場合はファイル URL を使います。
+      pt_BR: O arquivo a converter. Deixe vazio para usar a URL do arquivo.
+    llm_description: The file to convert, a Dify file from the workflow. Leave it out when file_url is given.
+  - name: file_url
+    type: string
+    required: false
+    form: llm
+    label:
+      en_US: File URL
+      zh_Hans: 文件 URL
+      ja_JP: ファイル URL
+      pt_BR: URL do arquivo
+    human_description:
+      en_US: Or a link to the file, starting with https://. Direct links and Google Drive, Dropbox and OneDrive share links work; Converter Studio downloads the file itself.
+      zh_Hans: 或文件链接（以 https:// 开头）。支持直链以及 Google Drive、Dropbox 和 OneDrive 分享链接；Converter Studio 会自行下载文件。
+      ja_JP: またはファイルへのリンク（https:// で始まる）。直接リンクや Google ドライブ、Dropbox、OneDrive の共有リンクが使えます。ファイルは Converter Studio がダウンロードします。
+      pt_BR: Ou um link para o arquivo, começando com https://. Links diretos e links de compartilhamento do Google Drive, Dropbox e OneDrive funcionam; o Converter Studio baixa o arquivo.
+    llm_description: A public link to a single file (https://), such as a direct link or a Google Drive, Dropbox or OneDrive share link. Leave it out when file is given.
+  - name: target_format
+    type: string
+    required: true
+    form: llm
+    label:
+      en_US: Target Format
+      zh_Hans: 目标格式
+      ja_JP: 変換先の形式
+      pt_BR: Formato de destino
+    human_description:
+      en_US: The format to convert to, by its ID or extension, for example pdf, docx, jpg, webp, mp4, mp3, txt or csv.
+      zh_Hans: 要转换成的格式（ID 或扩展名），例如 pdf、docx、jpg、webp、mp4、mp3、txt 或 csv。
+      ja_JP: 変換先の形式（ID または拡張子）。例：pdf、docx、jpg、webp、mp4、mp3、txt、csv。
+      pt_BR: O formato de destino, pelo ID ou extensão, por exemplo pdf, docx, jpg, webp, mp4, mp3, txt ou csv.
+    llm_description: The format to convert to, as a format ID or file extension, for example pdf, docx, jpg, png, webp, mp4, mp3, txt, csv, xlsx or epub.
+  - name: options
+    type: string
+    required: false
+    form: llm
+    label:
+      en_US: Options (JSON)
+      zh_Hans: 选项（JSON）
+      ja_JP: オプション（JSON）
+      pt_BR: Opções (JSON)
+    human_description:
+      en_US: 'Converter Studio settings as a JSON object, for example {"quality": "small"}, {"pageRange": "1-3"}, {"ocr": true} or {"maxSize": 25}. The README lists them.'
+      zh_Hans: 'Converter Studio 设置（JSON 对象），例如 {"quality": "small"}、{"pageRange": "1-3"}、{"ocr": true} 或 {"maxSize": 25}。README 中有完整列表。'
+      ja_JP: 'Converter Studio の設定（JSON オブジェクト）。例：{"quality": "small"}、{"pageRange": "1-3"}、{"ocr": true}、{"maxSize": 25}。一覧は README にあります。'
+      pt_BR: 'Configurações do Converter Studio como objeto JSON, por exemplo {"quality": "small"}, {"pageRange": "1-3"}, {"ocr": true} ou {"maxSize": 25}. O README lista todas.'
+    llm_description: 'Optional Converter Studio settings as a JSON object. Common ones: {"quality": "high"|"balanced"|"small"} for video and JPG/WebP/AVIF, {"pageRange": "1-3, 5"} for documents to PDF and PDF to pictures or text, {"ocr": true} to read scanned pages in PDF to DOCX or TXT, {"maxSize": 25} for an MP4 of at most 25 MB, {"maxKb": 200} for a JPG/WebP/AVIF of at most 200 KB, {"height": "720"} for video, {"bitrate": "192"} for audio, {"password": "…"} for a locked archive. Leave it out when none is needed.'
+  - name: max_credits
+    type: number
+    required: false
+    default: 20
+    min: 0
+    max: 100000
+    form: form
+    label:
+      en_US: Max Credits
+      zh_Hans: 最多积分
+      ja_JP: 最大クレジット
+      pt_BR: Máximo de créditos
+    human_description:
+      en_US: The most credits a conversion may spend on its own. A pricier one waits for a go-ahead, which the Get Conversion tool gives. 0 only prices it.
+      zh_Hans: 一次转换无需确认即可使用的最多积分。更贵的转换会等待确认，可用"获取转换"工具确认。设为 0 则只报价。
+      ja_JP: 確認なしで 1 回の変換に使えるクレジットの上限。それより高い変換は確認を待ち、「変換を取得」ツールで開始できます。0 にすると見積もりのみです。
+      pt_BR: O máximo de créditos que uma conversão pode gastar sozinha. Uma mais cara espera uma confirmação, que a ferramenta Obter conversão dá. 0 só calcula o preço.
+  - name: wait_seconds
+    type: number
+    required: false
+    default: 240
+    min: 0
+    max: 540
+    form: form
+    label:
+      en_US: Wait (Seconds)
+      zh_Hans: 等待（秒）
+      ja_JP: 待機（秒）
+      pt_BR: Espera (segundos)
+    human_description:
+      en_US: How long to wait for the result. A conversion that takes longer goes on at Converter Studio; get its file later with the Get Conversion tool.
+      zh_Hans: 等待结果的时长。耗时更长的转换会在 Converter Studio 继续进行，之后可用"获取转换"工具取回文件。
+      ja_JP: 結果を待つ時間。これより長くかかる変換は Converter Studio で続行され、後で「変換を取得」ツールでファイルを受け取れます。
+      pt_BR: Quanto tempo esperar pelo resultado. Uma conversão mais longa continua no Converter Studio; pegue o arquivo depois com a ferramenta Obter conversão.
+  - name: fail_on_error
+    type: boolean
+    required: false
+    default: false
+    form: form
+    label:
+      en_US: Fail on Error
+      zh_Hans: 出错时失败
+      ja_JP: エラー時に失敗
+      pt_BR: Falhar em caso de erro
+    human_description:
+      en_US: 'On: the node fails when the conversion does not succeed, so the workflow''s retry and error handling apply. Off: the error comes back as the tool''s text, with status "failed".'
+      zh_Hans: '开启：转换未成功时节点失败，工作流的重试和错误处理生效。关闭：错误作为工具的文本返回，status 为 "failed"。'
+      ja_JP: 'オン：変換が成功しないとノードが失敗し、ワークフローの再試行とエラー処理が働きます。オフ：エラーはツールのテキストとして status "failed" で返されます。'
+      pt_BR: 'Ligado: o nó falha quando a conversão não dá certo, e a repetição e o tratamento de erros do fluxo de trabalho se aplicam. Desligado: o erro volta como o texto da ferramenta, com status "failed".'
+output_schema:
+  type: object
+  properties:
+    status:
+      type: string
+      description: done, failed, quoted (waits for a go-ahead), or the status of a conversion still on its way (queued, processing…)
+    conversion_id:
+      type: string
+      description: The ID of the conversion, for the Get Conversion tool
+    credits:
+      type: number
+      description: The credits the conversion costs
+    error_code:
+      type: string
+      description: Converter Studio's error code when the status is failed
+    error_message:
+      type: string
+      description: What went wrong and what to do, when the status is failed
+extra:
+  python:
+    source: tools/convert_file.py

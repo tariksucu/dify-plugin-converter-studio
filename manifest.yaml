@@ -1,0 +1,44 @@
+version: 0.1.0
+type: plugin
+author: converterstudio
+name: converter-studio
+label:
+  en_US: Converter Studio
+  zh_Hans: Converter Studio
+  ja_JP: Converter Studio
+  pt_BR: Converter Studio
+description:
+  en_US: Convert documents, images, video, audio, e-books and more (67 formats) with Converter Studio, read text in scans and photos (OCR) and compress PDFs, with Dify files in and out.
+  zh_Hans: 使用 Converter Studio 转换文档、图片、视频、音频、电子书等（67 种格式），识别扫描件和照片中的文字（OCR）并压缩 PDF，输入和输出都是 Dify 文件。
+  ja_JP: Converter Studio で文書、画像、動画、音声、電子書籍など（67 形式）を変換し、スキャンや写真の文字を読み取り（OCR）、PDF を圧縮します。入力も出力も Dify ファイルです。
+  pt_BR: Converta documentos, imagens, vídeo, áudio, e-books e mais (67 formatos) com o Converter Studio, leia o texto de digitalizações e fotos (OCR) e comprima PDFs, com arquivos do Dify na entrada e na saída.
+icon: icon.svg
+icon_dark: icon-dark.svg
+resource:
+  memory: 536870912
+  permission: {}
+plugins:
+  tools:
+    - provider/converter_studio.yaml
+meta:
+  version: 0.0.1
+  arch:
+    - amd64
+    - arm64
+  runner:
+    language: python
+    version: '3.12'
+    entrypoint: main
+  minimum_dify_version: 1.10.0
+created_at: 2026-11-23T01:30:00Z
+privacy: PRIVACY.md
+repo: https://github.com/tariksucu/dify-plugin-converter-studio
+contact: support@converter.studio
+tags:
+  - productivity
+  - image
+  - videos
+network:
+  domains:
+    - converter.studio
+verified: false

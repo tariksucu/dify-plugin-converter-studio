@@ -1,0 +1,34 @@
+# What `dify plugin package` leaves out of the .difypkg: everything that is not needed to run.
+
+# Python caches and environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Development and tests
+tests/
+requirements-dev.txt
+ruff.toml
+pytest.ini
+.github/
+.gitignore
+.git/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+
+# Not part of the public repository either
+SUBMISSION.md
+scripts/
+dev/
+e2e/
+
+# Built packages
+*.difypkg

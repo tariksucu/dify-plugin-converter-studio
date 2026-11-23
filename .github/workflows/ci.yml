@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+
+# Cancel in-progress runs for the same branch/PR to avoid wasting CI minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The official Dify plugin CLI (github.com/langgenius/dify-plugin-daemon releases) and its checksum.
+  DIFY_CLI_VERSION: '0.6.15'
+  DIFY_CLI_SHA256: 'd0a1e3b25bd6c5f6cd749cad2cf04817ea808344e6cc07a2c49bb0108019ab93'
+  # The Dify Marketplace's package validator (github.com/langgenius/dify-marketplace-toolkit).
+  TOOLKIT_COMMIT: '83ee707c1dde758678f94a311f15b42d74f8c402'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The two SDK releases requirements.txt allows.
+        sdk: ['dify_plugin>=0.10.0,<0.11.0', 'dify_plugin>=0.11.0,<0.12.0']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt "${{ matrix.sdk }}"
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      # Unit tests against a local stand-in for the API: no network, no API key.
+      - name: Test
+        run: python -m pytest
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Everything below lives outside the checkout, so nothing of it ends up in the package.
+      - name: Download the Dify plugin CLI
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/dify" "https://github.com/langgenius/dify-plugin-daemon/releases/download/${DIFY_CLI_VERSION}/dify-plugin-linux-amd64"
+          echo "${DIFY_CLI_SHA256}  $RUNNER_TEMP/dify" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/dify"
+
+      - name: Package
+        run: |
+          version=$(yq '.version' manifest.yaml)
+          mkdir -p "$RUNNER_TEMP/dist"
+          "$RUNNER_TEMP/dify" plugin package . -o "$RUNNER_TEMP/dist/converter-studio-${version}.difypkg"
+
+      - name: Validate with the Marketplace toolkit
+        run: |
+          git clone --quiet https://github.com/langgenius/dify-marketplace-toolkit.git "$RUNNER_TEMP/toolkit"
+          git -C "$RUNNER_TEMP/toolkit" checkout --quiet "${TOOLKIT_COMMIT}"
+          python3 "$RUNNER_TEMP/toolkit/validator/validate-difypkg.py" "$RUNNER_TEMP"/dist/*.difypkg \
+            --output-dir "$RUNNER_TEMP/validation"
+          cat "$RUNNER_TEMP/validation/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: difypkg
+          path: ${{ runner.temp }}/dist/*.difypkg
+          retention-days: 14

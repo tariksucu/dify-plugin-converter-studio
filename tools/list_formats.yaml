@@ -1,0 +1,34 @@
+identity:
+  name: list_formats
+  author: converterstudio
+  label:
+    en_US: List Formats
+    zh_Hans: 列出格式
+    ja_JP: 形式の一覧
+    pt_BR: Listar formatos
+description:
+  human:
+    en_US: List the formats Converter Studio converts and what each one converts to, or only what one format converts to.
+    zh_Hans: 列出 Converter Studio 支持转换的格式以及每种格式可转换成的格式，或只列出某一种格式可转换成的格式。
+    ja_JP: Converter Studio が変換できる形式と、それぞれの変換先を一覧にします。1 つの形式の変換先だけを表示することもできます。
+    pt_BR: Liste os formatos que o Converter Studio converte e para quais cada um converte, ou só para quais um formato converte.
+  llm: Lists the file formats Converter Studio converts right now, with what each one converts to. Give 'from_format' (an ID or extension such as pdf, docx, heic or mov) to see only what that format converts to. Costs no credits.
+parameters:
+  - name: from_format
+    type: string
+    required: false
+    form: llm
+    label:
+      en_US: From Format
+      zh_Hans: 源格式
+      ja_JP: 変換元の形式
+      pt_BR: Formato de origem
+    human_description:
+      en_US: Only what this format converts to, for example pdf or heic. Empty lists every format.
+      zh_Hans: 只列出此格式可转换成的格式，例如 pdf 或 heic。留空则列出全部格式。
+      ja_JP: この形式の変換先だけを表示します。例：pdf、heic。空欄の場合はすべての形式を表示します。
+      pt_BR: Só para quais formatos este converte, por exemplo pdf ou heic. Vazio lista todos os formatos.
+    llm_description: A format ID or extension, such as pdf, docx, heic or mov, to list only what it converts to. Leave it out to list every format.
+extra:
+  python:
+    source: tools/list_formats.py

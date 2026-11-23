@@ -1,0 +1,268 @@
+identity:
+  name: extract_text
+  author: converterstudio
+  label:
+    en_US: Extract Text (OCR)
+    zh_Hans: 提取文字（OCR）
+    ja_JP: テキストを抽出（OCR）
+    pt_BR: Extrair texto (OCR)
+description:
+  human:
+    en_US: Get the text of a scanned PDF or a photo with text recognition (OCR), or the text of a document. The text comes back as the tool's text, with a TXT file.
+    zh_Hans: 用文字识别（OCR）获取扫描 PDF 或照片中的文字，或获取文档的文字。文字作为工具的文本返回，并附带 TXT 文件。
+    ja_JP: 文字認識（OCR）でスキャンした PDF や写真の文字を、または文書のテキストを取り出します。テキストはツールのテキストとして、TXT ファイルとともに返されます。
+    pt_BR: Obtenha o texto de um PDF digitalizado ou de uma foto com reconhecimento de texto (OCR), ou o texto de um documento. O texto volta como texto da ferramenta, com um arquivo TXT.
+  llm: Reads the text of a scanned PDF or a picture (PNG, JPG, HEIC, WebP, TIFF…) with OCR, or takes the text of a PDF, Word document, e-book or web page, and returns it as plain text. Give a public link to the file as 'file_url' (in a workflow the file can come as 'file' instead). Set 'language' when it is known; 'auto' finds it.
+parameters:
+  - name: file
+    type: file
+    required: false
+    form: llm
+    label:
+      en_US: File
+      zh_Hans: 文件
+      ja_JP: ファイル
+      pt_BR: Arquivo
+    human_description:
+      en_US: A scanned PDF, a photo or a document. Leave it empty to use File URL instead.
+      zh_Hans: 扫描的 PDF、照片或文档。留空则改用文件 URL。
+      ja_JP: スキャンした PDF、写真、または文書。空欄の場合はファイル URL を使います。
+      pt_BR: Um PDF digitalizado, uma foto ou um documento. Deixe vazio para usar a URL do arquivo.
+    llm_description: The file to read, a Dify file from the workflow. Leave it out when file_url is given.
+  - name: file_url
+    type: string
+    required: false
+    form: llm
+    label:
+      en_US: File URL
+      zh_Hans: 文件 URL
+      ja_JP: ファイル URL
+      pt_BR: URL do arquivo
+    human_description:
+      en_US: Or a link to the file, starting with https://.
+      zh_Hans: 或文件链接（以 https:// 开头）。
+      ja_JP: またはファイルへのリンク（https:// で始まる）。
+      pt_BR: Ou um link para o arquivo, começando com https://.
+    llm_description: A public link to a single file (https://), such as a direct link or a Google Drive, Dropbox or OneDrive share link. Leave it out when file is given.
+  - name: language
+    type: select
+    required: false
+    default: auto
+    form: llm
+    label:
+      en_US: Language
+      zh_Hans: 语言
+      ja_JP: 言語
+      pt_BR: Idioma
+    human_description:
+      en_US: The language of the text. Detect automatically finds it on the page.
+      zh_Hans: 文字的语言。"自动检测"会在页面上识别语言。
+      ja_JP: テキストの言語。「自動検出」はページから言語を判別します。
+      pt_BR: O idioma do texto. Detectar automaticamente o encontra na página.
+    llm_description: The language of the text as a code (en, tr, de, fr, es, it, pt, nl, pl, cs, ru, el, ar, he, hi, zh, ja, ko, vi), or auto to detect it.
+    options:
+      - value: auto
+        label:
+          en_US: Detect automatically
+          zh_Hans: 自动检测
+          ja_JP: 自動検出
+          pt_BR: Detectar automaticamente
+      - value: ar
+        label:
+          en_US: Arabic
+          zh_Hans: 阿拉伯语
+          ja_JP: アラビア語
+          pt_BR: Árabe
+      - value: zh
+        label:
+          en_US: Chinese
+          zh_Hans: 中文
+          ja_JP: 中国語
+          pt_BR: Chinês
+      - value: cs
+        label:
+          en_US: Czech
+          zh_Hans: 捷克语
+          ja_JP: チェコ語
+          pt_BR: Tcheco
+      - value: nl
+        label:
+          en_US: Dutch
+          zh_Hans: 荷兰语
+          ja_JP: オランダ語
+          pt_BR: Holandês
+      - value: en
+        label:
+          en_US: English
+          zh_Hans: 英语
+          ja_JP: 英語
+          pt_BR: Inglês
+      - value: fr
+        label:
+          en_US: French
+          zh_Hans: 法语
+          ja_JP: フランス語
+          pt_BR: Francês
+      - value: de
+        label:
+          en_US: German
+          zh_Hans: 德语
+          ja_JP: ドイツ語
+          pt_BR: Alemão
+      - value: el
+        label:
+          en_US: Greek
+          zh_Hans: 希腊语
+          ja_JP: ギリシャ語
+          pt_BR: Grego
+      - value: he
+        label:
+          en_US: Hebrew
+          zh_Hans: 希伯来语
+          ja_JP: ヘブライ語
+          pt_BR: Hebraico
+      - value: hi
+        label:
+          en_US: Hindi
+          zh_Hans: 印地语
+          ja_JP: ヒンディー語
+          pt_BR: Híndi
+      - value: it
+        label:
+          en_US: Italian
+          zh_Hans: 意大利语
+          ja_JP: イタリア語
+          pt_BR: Italiano
+      - value: ja
+        label:
+          en_US: Japanese
+          zh_Hans: 日语
+          ja_JP: 日本語
+          pt_BR: Japonês
+      - value: ko
+        label:
+          en_US: Korean
+          zh_Hans: 韩语
+          ja_JP: 韓国語
+          pt_BR: Coreano
+      - value: pl
+        label:
+          en_US: Polish
+          zh_Hans: 波兰语
+          ja_JP: ポーランド語
+          pt_BR: Polonês
+      - value: pt
+        label:
+          en_US: Portuguese
+          zh_Hans: 葡萄牙语
+          ja_JP: ポルトガル語
+          pt_BR: Português
+      - value: ru
+        label:
+          en_US: Russian
+          zh_Hans: 俄语
+          ja_JP: ロシア語
+          pt_BR: Russo
+      - value: es
+        label:
+          en_US: Spanish
+          zh_Hans: 西班牙语
+          ja_JP: スペイン語
+          pt_BR: Espanhol
+      - value: tr
+        label:
+          en_US: Turkish
+          zh_Hans: 土耳其语
+          ja_JP: トルコ語
+          pt_BR: Turco
+      - value: vi
+        label:
+          en_US: Vietnamese
+          zh_Hans: 越南语
+          ja_JP: ベトナム語
+          pt_BR: Vietnamita
+  - name: page_range
+    type: string
+    required: false
+    form: llm
+    label:
+      en_US: Page Range
+      zh_Hans: 页码范围
+      ja_JP: ページ範囲
+      pt_BR: Intervalo de páginas
+    human_description:
+      en_US: PDFs only, for example 1-3, 5. Empty reads every page (text recognition reads up to 50 pages).
+      zh_Hans: 仅限 PDF，例如 1-3, 5。留空则读取全部页面（文字识别最多读取 50 页）。
+      ja_JP: PDF のみ。例：1-3, 5。空欄の場合は全ページを読み取ります（文字認識は最大 50 ページ）。
+      pt_BR: Só para PDFs, por exemplo 1-3, 5. Vazio lê todas as páginas (o reconhecimento de texto lê até 50 páginas).
+    llm_description: For a PDF, only these pages, as numbers and ranges separated by commas, for example "1-3, 5". Leave it out to read every page.
+  - name: max_credits
+    type: number
+    required: false
+    default: 20
+    min: 0
+    max: 100000
+    form: form
+    label:
+      en_US: Max Credits
+      zh_Hans: 最多积分
+      ja_JP: 最大クレジット
+      pt_BR: Máximo de créditos
+    human_description:
+      en_US: The most credits a conversion may spend on its own. A pricier one waits for a go-ahead, which the Get Conversion tool gives. 0 only prices it.
+      zh_Hans: 一次转换无需确认即可使用的最多积分。更贵的转换会等待确认，可用"获取转换"工具确认。设为 0 则只报价。
+      ja_JP: 確認なしで 1 回の変換に使えるクレジットの上限。それより高い変換は確認を待ち、「変換を取得」ツールで開始できます。0 にすると見積もりのみです。
+      pt_BR: O máximo de créditos que uma conversão pode gastar sozinha. Uma mais cara espera uma confirmação, que a ferramenta Obter conversão dá. 0 só calcula o preço.
+  - name: wait_seconds
+    type: number
+    required: false
+    default: 240
+    min: 0
+    max: 540
+    form: form
+    label:
+      en_US: Wait (Seconds)
+      zh_Hans: 等待（秒）
+      ja_JP: 待機（秒）
+      pt_BR: Espera (segundos)
+    human_description:
+      en_US: How long to wait for the result. A conversion that takes longer goes on at Converter Studio; get its file later with the Get Conversion tool.
+      zh_Hans: 等待结果的时长。耗时更长的转换会在 Converter Studio 继续进行，之后可用"获取转换"工具取回文件。
+      ja_JP: 結果を待つ時間。これより長くかかる変換は Converter Studio で続行され、後で「変換を取得」ツールでファイルを受け取れます。
+      pt_BR: Quanto tempo esperar pelo resultado. Uma conversão mais longa continua no Converter Studio; pegue o arquivo depois com a ferramenta Obter conversão.
+  - name: fail_on_error
+    type: boolean
+    required: false
+    default: false
+    form: form
+    label:
+      en_US: Fail on Error
+      zh_Hans: 出错时失败
+      ja_JP: エラー時に失敗
+      pt_BR: Falhar em caso de erro
+    human_description:
+      en_US: 'On: the node fails when the conversion does not succeed, so the workflow''s retry and error handling apply. Off: the error comes back as the tool''s text, with status "failed".'
+      zh_Hans: '开启：转换未成功时节点失败，工作流的重试和错误处理生效。关闭：错误作为工具的文本返回，status 为 "failed"。'
+      ja_JP: 'オン：変換が成功しないとノードが失敗し、ワークフローの再試行とエラー処理が働きます。オフ：エラーはツールのテキストとして status "failed" で返されます。'
+      pt_BR: 'Ligado: o nó falha quando a conversão não dá certo, e a repetição e o tratamento de erros do fluxo de trabalho se aplicam. Desligado: o erro volta como o texto da ferramenta, com status "failed".'
+output_schema:
+  type: object
+  properties:
+    status:
+      type: string
+      description: done, failed, quoted (waits for a go-ahead), or the status of a conversion still on its way (queued, processing…)
+    conversion_id:
+      type: string
+      description: The ID of the conversion, for the Get Conversion tool
+    credits:
+      type: number
+      description: The credits the conversion costs
+    error_code:
+      type: string
+      description: Converter Studio's error code when the status is failed
+    error_message:
+      type: string
+      description: What went wrong and what to do, when the status is failed
+extra:
+  python:
+    source: tools/extract_text.py

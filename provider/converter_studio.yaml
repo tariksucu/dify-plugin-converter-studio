@@ -1,0 +1,66 @@
+identity:
+  author: converterstudio
+  name: converter_studio
+  label:
+    en_US: Converter Studio
+    zh_Hans: Converter Studio
+    ja_JP: Converter Studio
+    pt_BR: Converter Studio
+  description:
+    en_US: Convert video, audio, images, PDFs, documents, e-books, subtitles, data and archives (67 formats), recognize text in scans and photos (OCR) and compress PDFs with the Converter Studio API.
+    zh_Hans: 通过 Converter Studio API 转换视频、音频、图片、PDF、文档、电子书、字幕、数据和压缩包（67 种格式），识别扫描件和照片中的文字（OCR），并压缩 PDF。
+    ja_JP: Converter Studio API で動画、音声、画像、PDF、文書、電子書籍、字幕、データ、アーカイブ（67 形式）を変換し、スキャンや写真の文字を認識（OCR）し、PDF を圧縮します。
+    pt_BR: Converta vídeo, áudio, imagens, PDFs, documentos, e-books, legendas, dados e arquivos compactados (67 formatos), reconheça o texto de digitalizações e fotos (OCR) e comprima PDFs com a API do Converter Studio.
+  icon: icon.svg
+  icon_dark: icon-dark.svg
+  tags:
+    - productivity
+    - image
+    - videos
+credentials_for_provider:
+  api_key:
+    type: secret-input
+    required: true
+    label:
+      en_US: API Key
+      zh_Hans: API 密钥
+      ja_JP: API キー
+      pt_BR: Chave de API
+    placeholder:
+      en_US: cvs_live_…
+      zh_Hans: cvs_live_…
+      ja_JP: cvs_live_…
+      pt_BR: cvs_live_…
+    help:
+      en_US: Make an API key on your Converter Studio account page. Free accounts get new credits every day.
+      zh_Hans: 在 Converter Studio 账户页面创建 API 密钥。免费账户每天都会获得新的积分。
+      ja_JP: Converter Studio のアカウントページで API キーを作成します。無料アカウントには毎日新しいクレジットが付与されます。
+      pt_BR: Crie uma chave de API na página da sua conta do Converter Studio. Contas gratuitas recebem novos créditos todos os dias.
+    url: https://converter.studio/account#api-keys
+  base_url:
+    type: text-input
+    required: false
+    label:
+      en_US: Base URL
+      zh_Hans: 基础 URL
+      ja_JP: ベース URL
+      pt_BR: URL base
+    placeholder:
+      en_US: https://converter.studio/api
+      zh_Hans: https://converter.studio/api
+      ja_JP: https://converter.studio/api
+      pt_BR: https://converter.studio/api
+    help:
+      en_US: Leave empty to use https://converter.studio/api.
+      zh_Hans: 留空则使用 https://converter.studio/api。
+      ja_JP: 空欄のままにすると https://converter.studio/api を使います。
+      pt_BR: Deixe em branco para usar https://converter.studio/api.
+tools:
+  - tools/convert_file.yaml
+  - tools/extract_text.yaml
+  - tools/compress_pdf.yaml
+  - tools/list_formats.yaml
+  - tools/get_conversion.yaml
+extra:
+  python:
+    source: provider/converter_studio.py

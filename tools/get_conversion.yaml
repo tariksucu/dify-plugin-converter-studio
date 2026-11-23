@@ -1,0 +1,100 @@
+identity:
+  name: get_conversion
+  author: converterstudio
+  label:
+    en_US: Get Conversion
+    zh_Hans: 获取转换
+    ja_JP: 変換を取得
+    pt_BR: Obter conversão
+description:
+  human:
+    en_US: Check a conversion by its ID and get its file once it is done, for conversions that take longer than the tool waits. It can also start a conversion that waits for a go-ahead because it costs more than Max Credits.
+    zh_Hans: 按 ID 查看转换，完成后获取文件，适用于耗时超过工具等待时长的转换。也可以启动因费用超过"最多积分"而等待确认的转换。
+    ja_JP: ID で変換を確認し、完了したらファイルを受け取ります。ツールの待機時間より長くかかる変換向けです。「最大クレジット」を超えるため確認を待っている変換を開始することもできます。
+    pt_BR: Consulte uma conversão pelo ID e pegue o arquivo quando ela terminar, para conversões que demoram mais do que a ferramenta espera. Também pode iniciar uma conversão que espera uma confirmação porque custa mais que o Máximo de créditos.
+  llm: Gets a Converter Studio conversion by its conversion_id (returned by the other Converter Studio tools), waits for it and returns its file once it is done. Set 'confirm' to true only when the user agreed to spend the credits of a conversion whose status is quoted.
+parameters:
+  - name: conversion_id
+    type: string
+    required: true
+    form: llm
+    label:
+      en_US: Conversion ID
+      zh_Hans: 转换 ID
+      ja_JP: 変換 ID
+      pt_BR: ID da conversão
+    human_description:
+      en_US: The conversion_id that a Converter Studio tool returned. Conversions are kept for 6 hours.
+      zh_Hans: Converter Studio 工具返回的 conversion_id。转换会保留 6 小时。
+      ja_JP: Converter Studio のツールが返した conversion_id。変換は 6 時間保持されます。
+      pt_BR: O conversion_id que uma ferramenta do Converter Studio retornou. As conversões ficam guardadas por 6 horas.
+    llm_description: The conversion_id that convert_file, extract_text or compress_pdf returned.
+  - name: confirm
+    type: boolean
+    required: false
+    default: false
+    form: llm
+    label:
+      en_US: Confirm
+      zh_Hans: 确认
+      ja_JP: 確認
+      pt_BR: Confirmar
+    human_description:
+      en_US: Start a conversion that waits for a go-ahead (status quoted). It spends the credits it costs.
+      zh_Hans: 启动等待确认的转换（status 为 quoted），会扣除其所需积分。
+      ja_JP: 確認を待っている変換（status が quoted）を開始します。必要なクレジットが使われます。
+      pt_BR: Inicia uma conversão que espera uma confirmação (status quoted). Ela gasta os créditos que custa.
+    llm_description: True to start a conversion whose status is quoted, spending its credits. Only when the user agreed to the price.
+  - name: wait_seconds
+    type: number
+    required: false
+    default: 240
+    min: 0
+    max: 540
+    form: form
+    label:
+      en_US: Wait (Seconds)
+      zh_Hans: 等待（秒）
+      ja_JP: 待機（秒）
+      pt_BR: Espera (segundos)
+    human_description:
+      en_US: How long to wait for the result. 0 only checks the status.
+      zh_Hans: 等待结果的时长。设为 0 则只查看状态。
+      ja_JP: 結果を待つ時間。0 にすると状態の確認のみです。
+      pt_BR: Quanto tempo esperar pelo resultado. 0 só consulta o status.
+  - name: fail_on_error
+    type: boolean
+    required: false
+    default: false
+    form: form
+    label:
+      en_US: Fail on Error
+      zh_Hans: 出错时失败
+      ja_JP: エラー時に失敗
+      pt_BR: Falhar em caso de erro
+    human_description:
+      en_US: 'On: the node fails when the conversion does not succeed, so the workflow''s retry and error handling apply. Off: the error comes back as the tool''s text, with status "failed".'
+      zh_Hans: '开启：转换未成功时节点失败，工作流的重试和错误处理生效。关闭：错误作为工具的文本返回，status 为 "failed"。'
+      ja_JP: 'オン：変換が成功しないとノードが失敗し、ワークフローの再試行とエラー処理が働きます。オフ：エラーはツールのテキストとして status "failed" で返されます。'
+      pt_BR: 'Ligado: o nó falha quando a conversão não dá certo, e a repetição e o tratamento de erros do fluxo de trabalho se aplicam. Desligado: o erro volta como o texto da ferramenta, com status "failed".'
+output_schema:
+  type: object
+  properties:
+    status:
+      type: string
+      description: done, failed, quoted (waits for a go-ahead), or the status of a conversion still on its way (queued, processing…)
+    conversion_id:
+      type: string
+      description: The ID of the conversion
+    credits:
+      type: number
+      description: The credits the conversion costs
+    error_code:
+      type: string
+      description: Converter Studio's error code when the status is failed
+    error_message:
+      type: string
+      description: What went wrong and what to do, when the status is failed
+extra:
+  python:
+    source: tools/get_conversion.py

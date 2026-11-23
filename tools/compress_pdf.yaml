@@ -1,0 +1,151 @@
+identity:
+  name: compress_pdf
+  author: converterstudio
+  label:
+    en_US: Compress PDF
+    zh_Hans: 压缩 PDF
+    ja_JP: PDF 圧縮
+    pt_BR: Comprimir PDF
+description:
+  human:
+    en_US: Make a PDF smaller, at a light, balanced or strong level. The result comes back as a Dify file, with its size before and after.
+    zh_Hans: 以轻度、均衡或强力级别减小 PDF 文件。结果以 Dify 文件返回，并给出压缩前后的大小。
+    ja_JP: PDF を軽め・標準・強めのレベルで小さくします。結果は Dify ファイルとして、圧縮前後のサイズとともに返されます。
+    pt_BR: Deixe um PDF menor, em nível leve, equilibrado ou forte. O resultado volta como um arquivo do Dify, com o tamanho antes e depois.
+  llm: Compresses a PDF with Converter Studio and returns the smaller PDF, with its size before and after. Give a public link to the PDF as 'file_url' (in a workflow the PDF can come as 'file' instead).
+parameters:
+  - name: file
+    type: file
+    required: false
+    form: llm
+    label:
+      en_US: PDF
+      zh_Hans: PDF
+      ja_JP: PDF
+      pt_BR: PDF
+    human_description:
+      en_US: The PDF to compress. Leave it empty to use File URL instead.
+      zh_Hans: 要压缩的 PDF。留空则改用文件 URL。
+      ja_JP: 圧縮する PDF。空欄の場合はファイル URL を使います。
+      pt_BR: O PDF a comprimir. Deixe vazio para usar a URL do arquivo.
+    llm_description: The PDF to compress, a Dify file from the workflow. Leave it out when file_url is given.
+  - name: file_url
+    type: string
+    required: false
+    form: llm
+    label:
+      en_US: File URL
+      zh_Hans: 文件 URL
+      ja_JP: ファイル URL
+      pt_BR: URL do arquivo
+    human_description:
+      en_US: Or a link to the PDF, starting with https://.
+      zh_Hans: 或 PDF 链接（以 https:// 开头）。
+      ja_JP: または PDF へのリンク（https:// で始まる）。
+      pt_BR: Ou um link para o PDF, começando com https://.
+    llm_description: A public link to a PDF (https://), such as a direct link or a Google Drive, Dropbox or OneDrive share link. Leave it out when file is given.
+  - name: level
+    type: select
+    required: false
+    default: balanced
+    form: llm
+    label:
+      en_US: Level
+      zh_Hans: 级别
+      ja_JP: レベル
+      pt_BR: Nível
+    human_description:
+      en_US: How hard to compress. Strong makes the smallest file and lowers the quality of pictures the most.
+      zh_Hans: 压缩强度。强力得到的文件最小，图片质量下降也最多。
+      ja_JP: 圧縮の強さ。強めは最も小さくなり、画像の画質も最も下がります。
+      pt_BR: A força da compressão. Forte faz o menor arquivo e reduz mais a qualidade das imagens.
+    llm_description: How hard to compress, one of light, balanced (default) or strong.
+    options:
+      - value: light
+        label:
+          en_US: Light
+          zh_Hans: 轻度
+          ja_JP: 軽め
+          pt_BR: Leve
+      - value: balanced
+        label:
+          en_US: Balanced
+          zh_Hans: 均衡
+          ja_JP: 標準
+          pt_BR: Equilibrado
+      - value: strong
+        label:
+          en_US: Strong
+          zh_Hans: 强力
+          ja_JP: 強め
+          pt_BR: Forte
+  - name: max_credits
+    type: number
+    required: false
+    default: 20
+    min: 0
+    max: 100000
+    form: form
+    label:
+      en_US: Max Credits
+      zh_Hans: 最多积分
+      ja_JP: 最大クレジット
+      pt_BR: Máximo de créditos
+    human_description:
+      en_US: The most credits a conversion may spend on its own. A pricier one waits for a go-ahead, which the Get Conversion tool gives. 0 only prices it.
+      zh_Hans: 一次转换无需确认即可使用的最多积分。更贵的转换会等待确认，可用"获取转换"工具确认。设为 0 则只报价。
+      ja_JP: 確認なしで 1 回の変換に使えるクレジットの上限。それより高い変換は確認を待ち、「変換を取得」ツールで開始できます。0 にすると見積もりのみです。
+      pt_BR: O máximo de créditos que uma conversão pode gastar sozinha. Uma mais cara espera uma confirmação, que a ferramenta Obter conversão dá. 0 só calcula o preço.
+  - name: wait_seconds
+    type: number
+    required: false
+    default: 240
+    min: 0
+    max: 540
+    form: form
+    label:
+      en_US: Wait (Seconds)
+      zh_Hans: 等待（秒）
+      ja_JP: 待機（秒）
+      pt_BR: Espera (segundos)
+    human_description:
+      en_US: How long to wait for the result. A conversion that takes longer goes on at Converter Studio; get its file later with the Get Conversion tool.
+      zh_Hans: 等待结果的时长。耗时更长的转换会在 Converter Studio 继续进行，之后可用"获取转换"工具取回文件。
+      ja_JP: 結果を待つ時間。これより長くかかる変換は Converter Studio で続行され、後で「変換を取得」ツールでファイルを受け取れます。
+      pt_BR: Quanto tempo esperar pelo resultado. Uma conversão mais longa continua no Converter Studio; pegue o arquivo depois com a ferramenta Obter conversão.
+  - name: fail_on_error
+    type: boolean
+    required: false
+    default: false
+    form: form
+    label:
+      en_US: Fail on Error
+      zh_Hans: 出错时失败
+      ja_JP: エラー時に失敗
+      pt_BR: Falhar em caso de erro
+    human_description:
+      en_US: 'On: the node fails when the conversion does not succeed, so the workflow''s retry and error handling apply. Off: the error comes back as the tool''s text, with status "failed".'
+      zh_Hans: '开启：转换未成功时节点失败，工作流的重试和错误处理生效。关闭：错误作为工具的文本返回，status 为 "failed"。'
+      ja_JP: 'オン：変換が成功しないとノードが失敗し、ワークフローの再試行とエラー処理が働きます。オフ：エラーはツールのテキストとして status "failed" で返されます。'
+      pt_BR: 'Ligado: o nó falha quando a conversão não dá certo, e a repetição e o tratamento de erros do fluxo de trabalho se aplicam. Desligado: o erro volta como o texto da ferramenta, com status "failed".'
+output_schema:
+  type: object
+  properties:
+    status:
+      type: string
+      description: done, failed, quoted (waits for a go-ahead), or the status of a conversion still on its way (queued, processing…)
+    conversion_id:
+      type: string
+      description: The ID of the conversion, for the Get Conversion tool
+    credits:
+      type: number
+      description: The credits the conversion costs
+    error_code:
+      type: string
+      description: Converter Studio's error code when the status is failed
+    error_message:
+      type: string
+      description: What went wrong and what to do, when the status is failed
+extra:
+  python:
+    source: tools/compress_pdf.py
