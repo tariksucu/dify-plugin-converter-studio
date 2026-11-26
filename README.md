@@ -11,13 +11,13 @@ come in as Dify files (or links) and the results go back as Dify files.
 
 ## Tools
 
-| Tool                   | What it does                                                                                                                                                                                                                |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Convert File**       | Converts a file to another format, for example DOCX → PDF, PDF → DOCX, HEIC → JPG, PNG → WebP, MOV → MP4, MP4 → MP3, XLSX → CSV or EPUB → PDF. Returns the converted file; a plain-text result also comes back as the text. |
-| **Extract Text (OCR)** | Reads the text of a scanned PDF or a photo with text recognition (19 languages, or automatic), or takes the text of a PDF, Word file, e-book or web page. Returns the text, and a TXT file.                                 |
-| **Compress PDF**       | Makes a PDF smaller at a light, balanced or strong level, and says how much smaller it got.                                                                                                                                 |
-| **List Formats**       | Lists the formats Converter Studio converts right now and what each one converts to, or only what one format converts to. Costs no credits.                                                                                 |
-| **Get Conversion**     | Gets a conversion by its ID: for conversions that take longer than a tool waits, and to start one that waits for a go-ahead because it costs more than Max Credits.                                                         |
+| Tool                   | What it does                                                                                                                                                                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Convert File**       | Converts a file to another format, for example DOCX → PDF, PDF → DOCX, HEIC → JPG, PNG → WebP, MOV → MP4, MP4 → MP3, XLSX → CSV or EPUB → PDF. Returns the converted file; a plain-text result also comes back as the text.                                                                 |
+| **Extract Text (OCR)** | Takes the text of a PDF, a document, a photo, an e-book, a spreadsheet or a presentation, for an LLM: Word, OpenDocument, RTF and HTML documents as Markdown (headings and tables kept), scans and photos with text recognition (19 languages, or automatic). Returns the text, and a file. |
+| **Compress PDF**       | Makes a PDF smaller at a light, balanced or strong level, and says how much smaller it got.                                                                                                                                                                                                 |
+| **List Formats**       | Lists the formats Converter Studio converts right now and what each one converts to, or only what one format converts to. Costs no credits.                                                                                                                                                 |
+| **Get Conversion**     | Gets a conversion by its ID: for conversions that take longer than a tool waits, and to start one that waits for a go-ahead because it costs more than Max Credits.                                                                                                                         |
 
 Each tool takes the file as **File** (a Dify file variable, or a file from the chat) or as **File URL**
 (a public link to one file: direct links and Google Drive, Dropbox and OneDrive share links work;
@@ -54,6 +54,32 @@ file input) to **File**, and use the node's `files` output in the next nodes. Fo
 To read a scanned invoice, use **Extract Text (OCR)** the same way and pass its `text` to an LLM
 node.
 
+### What Extract Text makes of each file
+
+| File                                       | Text                                                                                                                                                                       |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF                                        | Its own text, pages separated by form feeds. A scan, or a PDF whose text layer holds next to nothing (page numbers, a stamp), is read with text recognition (see **OCR**). |
+| JPG, PNG, HEIC, WebP, TIFF, BMP            | Read with text recognition. Camera RAW, GIF and AVIF photos are made into a PDF first.                                                                                     |
+| DOCX, DOC, ODT, RTF, HTML                  | Markdown with headings, lists and tables (**Text Format** Markdown, the default), or plain text.                                                                           |
+| EPUB, MOBI, AZW3, FB2                      | Plain text.                                                                                                                                                                |
+| XLSX, XLS, ODS                             | The first sheet as CSV (for another sheet, use Convert File to `csv` with `{"sheet": 2}`).                                                                                 |
+| PPTX, PPT, ODP, SVG, EPS, AI               | Made into a PDF first, then its text (two conversions, so twice the credits of one).                                                                                       |
+| TXT, Markdown, CSV, JSON, XML, YAML, SRT … | A Dify file is returned as it is, without credits. A link to one is refused: an HTTP Request node reads it.                                                                |
+| Audio, video, archives, fonts              | Refused before anything is sent: they have no text to read.                                                                                                                |
+
+**OCR** (text recognition) is set on the node:
+
+- **Automatic** (default): a PDF's own text first. Only when it has none (that first try costs
+  nothing) or almost none (more than half of its pages with fewer than 16 letters or digits) is
+  the PDF read again with OCR. A PDF's own text costs 1 credit per 50 pages, OCR 1 per 10 pages, and
+  the own text is exact.
+- **Always**: PDFs go straight to OCR, for scans, or PDFs whose text layer is wrong.
+- **Never**: no OCR. A scan comes back as an error, and pictures are refused.
+
+OCR reads up to 50 pages of a PDF. A link whose name does not show its format (a share link) is
+tried as the text asked for, and goes by the format Converter Studio finds when that fails (the
+failed try costs nothing).
+
 **In an agent**, add the tools to the agent. Dify does not let a model fill a tool's file input, so an
 agent converts files it has a link to (**File URL**), and answers questions such as "Which formats
 can a HEIC photo be converted to?" with List Formats. The converted file is attached to the agent's
@@ -62,10 +88,12 @@ answer. To convert files that users upload in a chat, use a chatflow with a tool
 ### Outputs
 
 - `files`: the converted file, with its name and MIME type.
-- `text`: one sentence about the result, or the text itself for a plain-text result (Extract Text,
-  or a conversion to TXT, up to 1 MB). On an error, the error and what to do about it.
+- `text`: one sentence about the result, or the text itself for a text result (Extract Text, or a
+  conversion to TXT, up to 1 MB). On an error, the error and what to do about it.
 - `json`: the conversion: `status`, `conversion_id`, `from`, `to`, `input_name`, `input_size`,
-  `output_name`, `output_size`, `credits` and `expires_at` (or `error` when it failed).
+  `output_name`, `output_size`, `credits` and `expires_at` (or `error` when it failed). Extract Text
+  adds `ocr` (whether text recognition read it) and `text_format` (`md`, `txt` or `csv`); its
+  `credits` count every conversion it made.
 - Variables `status`, `conversion_id`, `credits`, `error_code` and `error_message`, for an IF/ELSE
   node. `status` is `done`, `failed`, `quoted` (waits for a go-ahead), or the status of a conversion
   still on its way (`queued`, `processing`…).
@@ -76,7 +104,9 @@ answer. To convert files that users upload in a chat, use a chatflow with a tool
 | ------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Target Format** (Convert File)            |          | The format to convert to, by ID or extension: `pdf`, `docx`, `jpg`/`jpeg`, `png`, `webp`, `avif`, `mp4`, `mp3`, `txt`, `csv`, `xlsx`, `epub`… See List Formats.                                                               |
 | **Options (JSON)** (Convert File)           | none     | Converter Studio settings as a JSON object (below).                                                                                                                                                                           |
-| **Language**, **Page Range** (Extract Text) | auto     | The language of the text (19 languages, or automatic) and, for PDFs, which pages to read (up to 50).                                                                                                                          |
+| **Language**, **Page Range** (Extract Text) | auto     | The language of the text for OCR (19 languages, or automatic) and, for PDFs and presentations, which pages or slides to read (OCR reads up to 50).                                                                            |
+| **OCR** (Extract Text)                      | auto     | `auto` (a PDF's own text first, OCR only for a scan), `always` or `never`. See above.                                                                                                                                         |
+| **Text Format** (Extract Text)              | markdown | `markdown`: Word, OpenDocument, RTF and HTML documents keep headings, lists and tables. `text`: plain text. Other files give the same text either way.                                                                        |
 | **Level** (Compress PDF)                    | balanced | `light`, `balanced` or `strong`.                                                                                                                                                                                              |
 | **Max Credits**                             | 20       | The most credits a conversion may spend on its own. A pricier one (a long video) waits with status `quoted`; start it with Get Conversion and **Confirm**. 0 only prices it.                                                  |
 | **Wait (Seconds)**                          | 240      | How long a tool waits for the result (up to 540). A longer conversion goes on; get its file later with Get Conversion and the `conversion_id`.                                                                                |

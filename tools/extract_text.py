@@ -1,10 +1,10 @@
-from collections.abc import Generator, Mapping
+from collections.abc import Generator
 from typing import Any
 
 from dify_plugin import Tool
 from dify_plugin.entities.tool import ToolInvokeMessage
 
-from converter_studio import runner
+from converter_studio import runner, text
 
 # The languages Converter Studio's text recognition reads ("auto" finds it on the page).
 LANGUAGES = {
@@ -14,16 +14,9 @@ LANGUAGES = {
 }
 
 
-def describe(view: Mapping[str, Any]) -> str:
-    return (
-        f"Extracted the text of {view.get('inputName') or 'the file'} with Converter Studio into "
-        f"{view.get('outputName') or 'a text file'} ({runner.size_text(view.get('outputSize'))})"
-        f"{runner.credits_text(view.get('credits'))}."
-    )
-
-
 class ExtractTextTool(Tool):
-    """Recognizes the text of a scanned PDF or a picture (OCR), or takes the text of a document."""
+    """Takes the text of a document, a PDF, a picture, an e-book, a spreadsheet or a presentation:
+    Markdown where the format allows, OCR only where it is needed (see converter_studio.text)."""
 
     def _invoke(self, tool_parameters: dict[str, Any]) -> Generator[ToolInvokeMessage, None, None]:
         def body(client, settings):
@@ -34,15 +27,18 @@ class ExtractTextTool(Tool):
                     f"'{language}' isn't a language Converter Studio's text recognition reads.",
                     "Use auto, or one of: " + ", ".join(sorted(LANGUAGES - {"auto"})) + ".",
                 )
-            # `ocr` and `pageRange` apply to PDFs; for pictures Converter Studio leaves them out.
-            options: dict[str, Any] = {"ocr": True, "ocrLanguage": language}
-            page_range = runner.text_of(tool_parameters.get("page_range"))
-            if page_range:
-                options["pageRange"] = page_range
-            view = runner.start_conversion(client, source, "txt", options, settings)
-            view = runner.wait_for(client, view, settings.wait_seconds)
-            yield from runner.outcome(
-                self, client, view, settings, waited=settings.wait_seconds, describe=describe
+            ocr = text.choice(tool_parameters.get("ocr"), text.OCR_MODES, "auto", "OCR")
+            output = text.choice(
+                tool_parameters.get("text_format"), text.TEXT_FORMATS, "markdown", "Text Format"
             )
+            extraction = text.Extraction(
+                client,
+                settings,
+                language=language,
+                ocr=ocr,
+                markdown=output == "markdown",
+                page_range=runner.text_of(tool_parameters.get("page_range")),
+            )
+            yield from extraction.run(self, source)
 
         yield from runner.run(self, tool_parameters, body)

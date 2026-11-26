@@ -353,27 +353,251 @@ def test_an_unexpected_error_is_named_without_details(api, credentials, monkeypa
 # --- Extract Text --------------------------------------------------------------------------------
 
 
-def test_extract_text_asks_for_text_recognition_and_returns_the_text(api, credentials):
-    api.result = b"INVOICE 2026\nTotal: 42\n"
-    api.view_overrides = {"outputName": "scan.txt", "inputName": "scan.pdf", "from": "pdf"}
-    file = dify_file(api, "scan.pdf", b"%PDF-1.4 scan", mime="application/pdf")
-    messages = run(
-        ExtractTextTool, credentials, file=file, language="de", page_range="1-2", max_credits=3
-    )
-    assert text(messages) == "INVOICE 2026\nTotal: 42\n"
-    assert blob(messages).meta == {"mime_type": "text/plain", "filename": "scan.txt"}
-    body = api.calls("POST /api/v1/conversions")[0].json()
+PDF_TEXT = b"INVOICE 2026-114\nTotal: 42 EUR, due on 1 December 2026\n\x0c"
+SCAN_TEXT = b"Text read by OCR from the scanned page\n"
+MARKDOWN = b"# Minutes\n\n| Item | Owner |\n|------|-------|\n| Budget | Ada |\n"
+NO_TEXT = {"code": "noText", "message": "We couldn't find any text in this file."}
+
+
+def extract(api, credentials, **params):
+    api.formats = fake_api.CATALOG
+    return run(ExtractTextTool, credentials, **params)
+
+
+def sent(api) -> list[dict]:
+    return [call.json() for call in api.calls("POST /api/v1/conversions")]
+
+
+def test_extract_text_reads_a_pdfs_own_text_without_ocr(api, credentials):
+    api.plan = [{"from": "pdf", "result": PDF_TEXT}]
+    file = dify_file(api, "invoice.pdf", b"%PDF-1.4 text", mime="application/pdf")
+    messages = extract(api, credentials, file=file, language="de", page_range="1-2", max_credits=3)
+    assert text(messages) == PDF_TEXT.decode()
+    assert blob(messages).meta == {"mime_type": "text/plain", "filename": "invoice.txt"}
+    [body] = sent(api)
     assert body["to"] == "txt"
     assert body["maxCredits"] == 3
-    assert body["options"] == {"ocr": True, "ocrLanguage": "de", "pageRange": "1-2"}
+    # No "ocr": the text layer costs 1 credit per 50 pages, OCR 1 per 10.
+    assert body["options"] == {"ocrLanguage": "de", "pageRange": "1-2"}
+    summary = json_of(messages)
+    assert (summary["credits"], summary["ocr"], summary["text_format"]) == (1, False, "txt")
 
 
-def test_extract_text_detects_the_language_by_default(api, credentials):
-    run(ExtractTextTool, credentials, file_url="https://example.com/photo.jpg")
-    assert api.calls("POST /api/v1/conversions")[0].json()["options"] == {
-        "ocr": True,
-        "ocrLanguage": "auto",
+def test_extract_text_reads_a_scan_with_ocr_after_a_free_first_try(api, credentials):
+    api.plan = [
+        {"from": "pdf", "status": "failed", "error": NO_TEXT},
+        {"from": "pdf", "result": SCAN_TEXT},
+    ]
+    file = dify_file(api, "scan.pdf", b"%PDF-1.4 scan", mime="application/pdf")
+    messages = extract(api, credentials, file=file)
+    assert text(messages) == SCAN_TEXT.decode()
+    assert [body["options"] for body in sent(api)] == [
+        {"ocrLanguage": "auto"},
+        {"ocrLanguage": "auto", "ocr": True},
+    ]
+    # Read from Dify once, uploaded for each conversion.
+    assert len(api.calls("GET /dify/scan.pdf")) == 1
+    assert len(api.calls("POST /api/v1/uploads")) == 2
+    summary = json_of(messages)
+    assert (summary["status"], summary["credits"], summary["ocr"]) == ("done", 1, True)
+    assert variables(messages)["credits"] == 1
+
+
+def test_extract_text_reads_a_nearly_empty_text_layer_with_ocr(api, credentials):
+    # A scan whose text layer only holds the page numbers.
+    api.plan = [
+        {"from": "pdf", "result": b"1\n\x0c2\n\x0c3\n\x0c"},
+        {"from": "pdf", "result": SCAN_TEXT},
+    ]
+    messages = extract(api, credentials, file_url="https://example.com/scan.pdf")
+    assert text(messages) == SCAN_TEXT.decode()
+    assert [body["options"].get("ocr") for body in sent(api)] == [None, True]
+    assert json_of(messages)["credits"] == 2  # both conversions finished
+
+
+def test_extract_text_keeps_a_short_text_that_has_words(api, credentials):
+    api.plan = [{"from": "pdf", "result": b"Signed by Ada Lovelace\n\x0c\x0c"}]
+    messages = extract(api, credentials, file_url="https://example.com/signed.pdf")
+    assert text(messages) == "Signed by Ada Lovelace\n\x0c\x0c"
+    assert len(sent(api)) == 1
+
+
+def test_extract_text_ocr_always_goes_straight_to_ocr(api, credentials):
+    api.plan = [{"from": "pdf", "result": SCAN_TEXT}]
+    messages = extract(api, credentials, file_url="https://example.com/scan.pdf", ocr="always")
+    assert [body["options"] for body in sent(api)] == [{"ocrLanguage": "auto", "ocr": True}]
+    assert json_of(messages)["ocr"] is True
+
+
+def test_extract_text_ocr_never_says_how_to_read_a_scan(api, credentials):
+    api.plan = [{"from": "pdf", "status": "failed", "error": NO_TEXT}]
+    messages = extract(api, credentials, file_url="https://example.com/scan.pdf", ocr="never")
+    assert "couldn't find any text" in text(messages)
+    assert "Set OCR to auto" in text(messages)
+    assert len(sent(api)) == 1
+    assert variables(messages)["status"] == "failed"
+
+
+def test_extract_text_ocr_never_refuses_a_picture_before_converting(api, credentials):
+    messages = extract(api, credentials, file_url="https://example.com/photo.jpg", ocr="never")
+    assert "can only be read with text recognition (OCR)" in text(messages)
+    assert sent(api) == []
+
+
+def test_extract_text_reads_a_picture_with_ocr_and_detects_the_language(api, credentials):
+    api.plan = [{"from": "jpg", "result": b"Text in a picture\n"}]
+    messages = extract(api, credentials, file_url="https://example.com/photo.jpg")
+    assert text(messages) == "Text in a picture\n"
+    # The picture's text recognition needs no switch, only the language.
+    assert [body["options"] for body in sent(api)] == [{"ocrLanguage": "auto"}]
+    assert json_of(messages)["ocr"] is True
+
+
+def test_extract_text_gives_a_word_document_as_markdown(api, credentials):
+    api.plan = [{"from": "docx", "result": MARKDOWN}]
+    file = dify_file(api, "minutes.docx", b"PK docx", mime=DOCX_MIME)
+    messages = extract(api, credentials, file=file)
+    assert text(messages) == MARKDOWN.decode()
+    assert blob(messages).meta == {"mime_type": "text/markdown", "filename": "minutes.md"}
+    assert [body["to"] for body in sent(api)] == ["md"]
+    assert json_of(messages)["text_format"] == "md"
+
+
+def test_extract_text_gives_plain_text_when_asked(api, credentials):
+    api.plan = [{"from": "docx", "result": b"Minutes\n"}]
+    file = dify_file(api, "minutes.docx", b"PK docx", mime=DOCX_MIME)
+    extract(api, credentials, file=file, text_format="text")
+    assert [body["to"] for body in sent(api)] == ["txt"]
+
+
+def test_extract_text_reads_a_presentation_through_a_pdf(api, credentials):
+    slides = b"Quarterly results for the board\n\x0cRevenue grew in every region\n\x0c"
+    api.plan = [
+        {"from": "pptx", "result": b"%PDF-1.7 slides"},
+        {"from": "pdf", "result": slides},
+    ]
+    file = dify_file(api, "deck.pptx", b"PK pptx", mime="application/octet-stream")
+    messages = extract(api, credentials, file=file, page_range="2-3")
+    assert text(messages) == slides.decode()
+    bodies = sent(api)
+    assert [body["to"] for body in bodies] == ["pdf", "txt"]
+    # The slides picked become the PDF, which is then read whole.
+    assert bodies[0]["options"] == {"pageRange": "2-3"}
+    assert bodies[1]["options"] == {"ocrLanguage": "auto"}
+    second = api.calls("PUT /api/v1/uploads/upl_00000002")
+    assert second[0].body == b"%PDF-1.7 slides"
+    assert api.calls("POST /api/v1/uploads")[1].json()["fileName"] == "deck.pdf"
+    assert json_of(messages)["credits"] == 2
+
+
+def test_extract_text_reads_the_first_sheet_of_a_spreadsheet_as_csv(api, credentials):
+    api.plan = [{"from": "xlsx", "result": b"name,age\nAda,36\n"}]
+    messages = extract(api, credentials, file_url="https://example.com/people.xlsx")
+    assert text(messages) == "name,age\nAda,36\n"
+    assert [body["to"] for body in sent(api)] == ["csv"]
+    assert blob(messages).meta == {"mime_type": "text/csv", "filename": "people.csv"}
+
+
+def test_extract_text_returns_a_text_file_as_it_is(api, credentials):
+    file = dify_file(api, "notes.md", "# Notes\n\nDéjà vu\n".encode(), mime="text/markdown")
+    messages = extract(api, credentials, file=file)
+    assert text(messages) == "# Notes\n\nDéjà vu\n"
+    assert api.calls("POST /api/v1/uploads") == [] and sent(api) == []
+    assert variables(messages)["credits"] == 0
+    assert blob(messages).meta == {"mime_type": "text/markdown", "filename": "notes.md"}
+
+
+def test_extract_text_refuses_a_link_to_a_text_file(api, credentials):
+    messages = extract(api, credentials, file_url="https://example.com/data.csv")
+    assert "text already" in text(messages)
+    assert sent(api) == []
+
+
+def test_extract_text_refuses_audio_before_reading_or_sending_it(api, credentials):
+    file = dify_file(api, "song.mp3", b"ID3", mime="audio/mpeg")
+    messages = extract(api, credentials, file=file)
+    assert "can't make text of MP3 files" in text(messages)
+    assert api.calls("GET /dify/song.mp3") == []
+    assert api.calls("POST /api/v1/uploads") == []
+
+
+def test_extract_text_routes_a_link_of_unknown_format_by_what_is_found(api, credentials):
+    unsupported = {
+        "code": "unsupportedConversion",
+        "message": "We can't convert PDF to MD yet.",
+        "params": {"from": "pdf", "to": "md"},
     }
+    api.plan = [
+        {"status": "failed", "error": unsupported},
+        {"from": "pdf", "result": PDF_TEXT},
+    ]
+    messages = extract(api, credentials, file_url="https://drive.example.com/share/abc")
+    assert text(messages) == PDF_TEXT.decode()
+    assert [body["to"] for body in sent(api)] == ["md", "txt"]
+
+
+def test_extract_text_routes_a_link_whose_name_says_another_format(api, credentials):
+    unsupported = {
+        "code": "unsupportedConversion",
+        "message": "We can't convert PPTX to TXT yet.",
+        "params": {"from": "pptx", "to": "txt"},
+    }
+    slides = b"Quarterly results for the board\n\x0c"
+    api.plan = [
+        {"status": "failed", "error": unsupported},
+        {"from": "pptx", "result": b"%PDF-1.7 slides"},
+        {"from": "pdf", "result": slides},
+    ]
+    messages = extract(api, credentials, file_url="https://example.com/report.pdf")
+    assert text(messages) == slides.decode()
+    assert [body["to"] for body in sent(api)] == ["txt", "pdf", "txt"]
+
+
+@pytest.mark.parametrize(
+    ("layer", "usable"),
+    [
+        ("Invoice 2026-114, total 42 EUR\n\f", True),
+        ("Signed by Ada Lovelace\n\f\f", True),  # one page of two has words
+        ("1\n\f2\n\f3\n\f", False),  # page numbers only
+        ("Scanned by a copier\n\f\f\f", False),  # a stamp on one page of three
+        ("", False),
+        ("Text without page breaks, from a PDF reader that writes none", True),
+    ],
+)
+def test_when_a_text_layer_counts_as_text(layer, usable):
+    from converter_studio.text import usable as has_text
+
+    assert has_text(layer) is usable
+
+
+def test_extract_text_goes_by_the_format_the_upload_finds(api, credentials):
+    api.upload_format = "pdf"
+    api.plan = [{"from": "pdf", "result": PDF_TEXT}]
+    file = dify_file(api, "scan", b"%PDF-1.4", mime="application/octet-stream")
+    extract(api, credentials, file=file)
+    assert [body["to"] for body in sent(api)] == ["txt"]
+    assert len(api.calls("POST /api/v1/uploads")) == 1
+
+
+def test_extract_text_says_when_the_pdf_of_slides_costs_too_much(api, credentials):
+    api.plan = [{"from": "pptx", "status": "quoted", "credits": 30}]
+    messages = extract(api, credentials, file_url="https://example.com/deck.pptx", max_credits=5)
+    assert "first makes deck.pptx into a PDF, and that costs 30 credits" in text(messages)
+    assert "Raise 'Max Credits'" in text(messages)
+    assert len(sent(api)) == 1
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({"ocr": "sometimes"}, "'sometimes' isn't a choice for 'OCR'"),
+        ({"text_format": "html"}, "'html' isn't a choice for 'Text Format'"),
+    ],
+)
+def test_extract_text_refuses_unknown_settings(api, credentials, params, expected):
+    messages = extract(api, credentials, file_url="https://example.com/a.pdf", **params)
+    assert expected in text(messages)
+    assert api.requests == []
 
 
 def test_extract_text_refuses_an_unknown_language(api, credentials):

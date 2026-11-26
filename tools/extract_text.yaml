@@ -8,11 +8,11 @@ identity:
     pt_BR: Extrair texto (OCR)
 description:
   human:
-    en_US: Get the text of a scanned PDF or a photo with text recognition (OCR), or the text of a document. The text comes back as the tool's text, with a TXT file.
-    zh_Hans: 用文字识别（OCR）获取扫描 PDF 或照片中的文字，或获取文档的文字。文字作为工具的文本返回，并附带 TXT 文件。
-    ja_JP: 文字認識（OCR）でスキャンした PDF や写真の文字を、または文書のテキストを取り出します。テキストはツールのテキストとして、TXT ファイルとともに返されます。
-    pt_BR: Obtenha o texto de um PDF digitalizado ou de uma foto com reconhecimento de texto (OCR), ou o texto de um documento. O texto volta como texto da ferramenta, com um arquivo TXT.
-  llm: Reads the text of a scanned PDF or a picture (PNG, JPG, HEIC, WebP, TIFF…) with OCR, or takes the text of a PDF, Word document, e-book or web page, and returns it as plain text. Give a public link to the file as 'file_url' (in a workflow the file can come as 'file' instead). Set 'language' when it is known; 'auto' finds it.
+    en_US: Get the text of a PDF, a document, a photo, an e-book, a spreadsheet or a presentation. Word, OpenDocument, RTF and HTML documents come back as Markdown (headings and tables kept); a PDF's own text is used, and text recognition (OCR) only reads scans. The text comes back as the tool's text, with a file.
+    zh_Hans: 获取 PDF、文档、照片、电子书、电子表格或演示文稿的文字。Word、OpenDocument、RTF 和 HTML 文档以 Markdown 返回（保留标题和表格）；PDF 优先使用其自带文字，文字识别（OCR）只用于扫描件。文字作为工具的文本返回，并附带文件。
+    ja_JP: PDF、文書、写真、電子書籍、スプレッドシート、プレゼンテーションのテキストを取り出します。Word、OpenDocument、RTF、HTML の文書は Markdown で返します（見出しと表を保持）。PDF は埋め込みのテキストを使い、文字認識（OCR）はスキャンにだけ使います。テキストはツールのテキストとして、ファイルとともに返されます。
+    pt_BR: Obtenha o texto de um PDF, documento, foto, e-book, planilha ou apresentação. Documentos Word, OpenDocument, RTF e HTML voltam em Markdown (títulos e tabelas mantidos); o texto próprio de um PDF é usado, e o reconhecimento de texto (OCR) só lê digitalizações. O texto volta como texto da ferramenta, com um arquivo.
+  llm: Returns the text of a file. Word, OpenDocument, RTF and HTML documents come back as Markdown (headings, lists and tables kept); PDFs give their own text, and scanned PDFs and pictures (PNG, JPG, HEIC, WebP, TIFF…) are read with text recognition (OCR); e-books give plain text, spreadsheets the first sheet as CSV, presentations the text of their slides. Give a public link to the file as 'file_url' (in a workflow the file can come as 'file' instead). Set 'language' when it is known; 'auto' finds it.
 parameters:
   - name: file
     type: file
@@ -24,10 +24,10 @@ parameters:
       ja_JP: ファイル
       pt_BR: Arquivo
     human_description:
-      en_US: A scanned PDF, a photo or a document. Leave it empty to use File URL instead.
-      zh_Hans: 扫描的 PDF、照片或文档。留空则改用文件 URL。
-      ja_JP: スキャンした PDF、写真、または文書。空欄の場合はファイル URL を使います。
-      pt_BR: Um PDF digitalizado, uma foto ou um documento. Deixe vazio para usar a URL do arquivo.
+      en_US: A PDF, a document, a photo, an e-book, a spreadsheet or a presentation. Leave it empty to use File URL instead.
+      zh_Hans: PDF、文档、照片、电子书、电子表格或演示文稿。留空则改用文件 URL。
+      ja_JP: PDF、文書、写真、電子書籍、スプレッドシート、またはプレゼンテーション。空欄の場合はファイル URL を使います。
+      pt_BR: Um PDF, documento, foto, e-book, planilha ou apresentação. Deixe vazio para usar a URL do arquivo.
     llm_description: The file to read, a Dify file from the workflow. Leave it out when file_url is given.
   - name: file_url
     type: string
@@ -191,11 +191,73 @@ parameters:
       ja_JP: ページ範囲
       pt_BR: Intervalo de páginas
     human_description:
-      en_US: PDFs only, for example 1-3, 5. Empty reads every page (text recognition reads up to 50 pages).
-      zh_Hans: 仅限 PDF，例如 1-3, 5。留空则读取全部页面（文字识别最多读取 50 页）。
-      ja_JP: PDF のみ。例：1-3, 5。空欄の場合は全ページを読み取ります（文字認識は最大 50 ページ）。
-      pt_BR: Só para PDFs, por exemplo 1-3, 5. Vazio lê todas as páginas (o reconhecimento de texto lê até 50 páginas).
-    llm_description: For a PDF, only these pages, as numbers and ranges separated by commas, for example "1-3, 5". Leave it out to read every page.
+      en_US: PDFs and presentations only (slide numbers), for example 1-3, 5. Empty reads every page (text recognition reads up to 50 pages).
+      zh_Hans: 仅限 PDF 和演示文稿（幻灯片编号），例如 1-3, 5。留空则读取全部页面（文字识别最多读取 50 页）。
+      ja_JP: PDF とプレゼンテーション（スライド番号）のみ。例：1-3, 5。空欄の場合は全ページを読み取ります（文字認識は最大 50 ページ）。
+      pt_BR: Só para PDFs e apresentações (números dos slides), por exemplo 1-3, 5. Vazio lê todas as páginas (o reconhecimento de texto lê até 50 páginas).
+    llm_description: For a PDF or a presentation, only these pages or slides, as numbers and ranges separated by commas, for example "1-3, 5". Leave it out to read every page.
+  - name: ocr
+    type: select
+    required: false
+    default: auto
+    form: form
+    label:
+      en_US: OCR
+      zh_Hans: 文字识别（OCR）
+      ja_JP: 文字認識（OCR）
+      pt_BR: OCR
+    human_description:
+      en_US: "When to read a PDF with text recognition. Automatic: the PDF's own text first, OCR only when it has none or almost none (a scan); that costs less (1 credit per 50 pages instead of per 10) and is more exact. Always: straight to OCR, for scans. Never: no OCR (pictures are refused)."
+      zh_Hans: '何时用文字识别读取 PDF。自动：先用 PDF 自带的文字，只有没有或几乎没有文字（扫描件）时才用 OCR；这样更便宜（每 50 页 1 积分，而不是每 10 页）且更准确。始终：直接用 OCR，适合扫描件。从不：不用 OCR（图片会被拒绝）。'
+      ja_JP: 'PDF をいつ文字認識で読むか。自動：まず PDF に含まれるテキストを使い、テキストがない、またはほとんどない場合（スキャン）だけ OCR を使います。こちらの方が安く（10 ページではなく 50 ページごとに 1 クレジット）正確です。常に：最初から OCR（スキャン向け）。使わない：OCR なし（画像は受け付けません）。'
+      pt_BR: 'Quando ler um PDF com reconhecimento de texto. Automático: primeiro o texto próprio do PDF, e OCR só quando ele não tem nenhum ou quase nenhum (uma digitalização); custa menos (1 crédito a cada 50 páginas em vez de 10) e é mais exato. Sempre: direto para o OCR, para digitalizações. Nunca: sem OCR (imagens são recusadas).'
+    options:
+      - value: auto
+        label:
+          en_US: Automatic (only for scans)
+          zh_Hans: 自动（仅用于扫描件）
+          ja_JP: 自動（スキャンのみ）
+          pt_BR: Automático (só para digitalizações)
+      - value: always
+        label:
+          en_US: Always
+          zh_Hans: 始终
+          ja_JP: 常に
+          pt_BR: Sempre
+      - value: never
+        label:
+          en_US: Never
+          zh_Hans: 从不
+          ja_JP: 使わない
+          pt_BR: Nunca
+  - name: text_format
+    type: select
+    required: false
+    default: markdown
+    form: form
+    label:
+      en_US: Text Format
+      zh_Hans: 文本格式
+      ja_JP: テキスト形式
+      pt_BR: Formato do texto
+    human_description:
+      en_US: 'Markdown: Word, OpenDocument, RTF and HTML documents keep their headings, lists and tables, for an LLM. Plain text: no markup. PDFs, pictures and e-books give plain text either way, spreadsheets CSV.'
+      zh_Hans: 'Markdown：Word、OpenDocument、RTF 和 HTML 文档保留标题、列表和表格，便于 LLM 使用。纯文本：不带标记。PDF、图片和电子书始终返回纯文本，电子表格返回 CSV。'
+      ja_JP: 'Markdown：Word、OpenDocument、RTF、HTML の文書の見出し、リスト、表を LLM 向けに保持します。プレーンテキスト：マークアップなし。PDF、画像、電子書籍はどちらでもプレーンテキスト、スプレッドシートは CSV です。'
+      pt_BR: 'Markdown: documentos Word, OpenDocument, RTF e HTML mantêm títulos, listas e tabelas, para um LLM. Texto simples: sem marcação. PDFs, imagens e e-books dão texto simples de qualquer forma, planilhas dão CSV.'
+    options:
+      - value: markdown
+        label:
+          en_US: Markdown
+          zh_Hans: Markdown
+          ja_JP: Markdown
+          pt_BR: Markdown
+      - value: text
+        label:
+          en_US: Plain text
+          zh_Hans: 纯文本
+          ja_JP: プレーンテキスト
+          pt_BR: Texto simples
   - name: max_credits
     type: number
     required: false

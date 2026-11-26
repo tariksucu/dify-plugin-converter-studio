@@ -14,8 +14,37 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from converter_studio.formats import extension_of
+
 GOOD_KEY = "cvs_live_test_key_1234567890"
 PDF = b"%PDF-1.4\n% converted\n%%EOF\n"
+
+
+def _format(fid: str, category: str, to: list[str], *extensions: str) -> dict[str, Any]:
+    return {
+        "id": fid,
+        "name": fid.upper(),
+        "category": category,
+        "extensions": list(extensions or (fid,)),
+        "to": to,
+    }
+
+
+# Formats and what they convert to, as GET /v1/formats lists them (2026-11-25), for Extract Text.
+CATALOG: list[dict[str, Any]] = [
+    _format("pdf", "document", ["jpg", "pdf", "docx", "png", "epub", "webp", "txt", "tiff"]),
+    _format("docx", "document", ["pdf", "epub", "txt", "doc", "html", "odt", "md", "rtf"]),
+    _format("html", "document", ["pdf", "docx", "epub", "txt", "doc", "odt", "md", "rtf"], "html"),
+    _format("txt", "document", ["pdf", "docx", "epub", "doc", "html", "odt", "md", "rtf"]),
+    _format("md", "document", ["pdf", "docx", "epub", "txt", "doc", "html", "odt", "rtf"]),
+    _format("epub", "ebook", ["pdf", "docx", "txt", "azw3", "mobi", "fb2"]),
+    _format("jpg", "image", ["pdf", "png", "docx", "gif", "webp", "txt"], "jpg", "jpeg"),
+    _format("cr2", "image", ["jpg", "pdf", "png", "webp"]),
+    _format("pptx", "presentation", ["pdf", "ppt", "odp"]),
+    _format("xlsx", "spreadsheet", ["pdf", "csv", "json", "xls", "ods"]),
+    _format("csv", "spreadsheet", ["pdf", "xlsx", "json", "xml", "xls", "yaml", "ods"]),
+    _format("mp3", "audio", ["wav", "m4a", "aac", "flac", "ogg"]),
+]
 
 
 @dataclass
@@ -63,6 +92,11 @@ class FakeApi:
     dify_files: dict[str, bytes] = field(default_factory=dict)
     # Answers to return first for a route ("POST /v1/conversions"), one per request.
     queued: dict[str, list[Reply]] = field(default_factory=dict)
+    # Conversions made one after another, each settled at once: a test lists how each ends
+    # ({"result": bytes} or {"status": "failed", "error": {...}}, and "from"), in order.
+    plan: list[dict[str, Any]] = field(default_factory=list)
+    # The format an upload is found to be, by the file's name unless set.
+    upload_format: str | None = None
     formats: list[dict[str, Any]] = field(
         default_factory=lambda: [
             {
@@ -84,6 +118,9 @@ class FakeApi:
     _status_index: int = 0
     _conversion: dict[str, Any] | None = None
     _uploads: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # The planned conversions' views and results, by ID.
+    _planned: dict[str, dict[str, Any]] = field(default_factory=dict)
+    _results: dict[str, bytes] = field(default_factory=dict)
 
     # --- Helpers for the tests ---
 
@@ -148,10 +185,11 @@ class FakeApi:
         if path.startswith("/api/jobs/") and path.endswith("/download"):
             if request.query.get("token") != ["dl_secret"]:
                 return reply(404, {"error": "notFound"})
+            job_id = path.split("/")[3]
             disposition = 'attachment; filename="report.pdf"'
             return reply(
                 200,
-                self.result,
+                self._results.get(job_id, self.result),
                 {"Content-Type": self.result_type, "Content-Disposition": disposition},
             )
         if path.startswith("/api/v1/uploads/") and request.method == "PUT":
@@ -189,6 +227,10 @@ class FakeApi:
                     "expiresAt": "2026-11-23T03:00:00.000Z",
                 },
             )
+        if route == "POST /api/v1/conversions" and self.plan:
+            return reply(201, self.planned(request.json()))
+        if request.method == "GET" and path.removeprefix("/api/v1/conversions/") in self._planned:
+            return reply(200, self._planned[path.removeprefix("/api/v1/conversions/")])
         if route == "POST /api/v1/conversions":
             body = request.json()
             upload = self._uploads.get(body.get("uploadId", ""), {})
@@ -212,6 +254,39 @@ class FakeApi:
             return reply(200, self.view())
         return reply(404, {"error": "notFound"})
 
+    def planned(self, body: dict[str, Any]) -> dict[str, Any]:
+        """The next planned conversion, settled at once: done with its result, or failed."""
+        spec = self.plan.pop(0)
+        job_id = f"conv_{12345678 + len(self._planned):08d}"
+        upload = self._uploads.get(body.get("uploadId", ""), {})
+        name = upload.get("name") or body.get("url", "").rsplit("/", 1)[-1] or "file"
+        stem = name.rsplit(".", 1)[0] if "." in name else name
+        status = spec.get("status", "done")
+        result = spec.get("result", b"")
+        done = status == "done"
+        view = {
+            "id": job_id,
+            "status": status,
+            "from": spec.get("from"),
+            "to": body["to"],
+            "inputName": name,
+            "inputSize": upload.get("size", 2048),
+            "credits": spec.get("credits", 1),
+            "maxCredits": body.get("maxCredits"),
+            "progress": 1 if done else None,
+            "outputName": f"{stem}.{body['to']}" if done else None,
+            "outputSize": len(result) if done else None,
+            "downloadUrl": f"{self.base}/api/jobs/{job_id}/download?token=dl_secret"
+            if done
+            else None,
+            "expiresAt": "2026-11-23T08:00:00.000Z",
+            "error": spec.get("error"),
+            "next": "…",
+        }
+        self._planned[job_id] = view
+        self._results[job_id] = result
+        return view
+
     def receive_upload(self, request: Recorded) -> Reply:
         upload_id = request.path.rsplit("/", 1)[-1]
         upload = self._uploads.get(upload_id)
@@ -231,12 +306,13 @@ class FakeApi:
             return reply(
                 200, {"id": upload_id, "status": "partial", "received": len(upload["data"])}
             )
+        found = self.upload_format or extension_of(upload["name"])
         return reply(
             200,
             {
                 "id": upload_id,
                 "status": "ready",
-                "file": {"name": upload["name"], "size": len(upload["data"]), "format": "docx"},
+                "file": {"name": upload["name"], "size": len(upload["data"]), "format": found},
             },
         )
 

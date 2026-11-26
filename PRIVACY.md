@@ -1,6 +1,6 @@
 # Privacy Policy: Converter Studio plugin for Dify
 
-Last updated: November 23, 2026. Plugin version 0.1.0.
+Last updated: November 25, 2026. Plugin version 0.2.0.
 
 This policy explains how the Converter Studio plugin for Dify ("the plugin"), published by
 [Converter Studio](https://converter.studio), handles data. How Converter Studio itself handles the
@@ -15,14 +15,18 @@ plugin's authorization. It contacts no other third party.
 - **The files you convert.** When a tool runs, the plugin reads the file from Dify (through the link
   Dify gives the plugin) and uploads it over HTTPS to Converter Studio for conversion. With a File
   URL instead of a file, the plugin sends the link, and Converter Studio downloads the file from it.
-  The converted file is downloaded back into Dify as the tool's output.
+  The converted file is downloaded back into Dify as the tool's output. Extract Text may convert a
+  file twice (a PDF's own text, then text recognition when it has none; or a presentation to a PDF,
+  then its text): the file, or the PDF made of it, is then uploaded once more. A file that is text
+  already (TXT, Markdown, CSV, JSON, XML, YAML, subtitles) is returned by Extract Text as it is,
+  without being sent.
 - **Conversion settings:** the target format, the options you set (for example a page range, a
   quality, or the password of a locked archive) and the credit limit.
 - **Your API key.** Dify stores it as an encrypted credential of the plugin. The plugin sends it only
   to Converter Studio, in the `Authorization` header of API requests. It never sends the key with
   uploads or downloads (those links carry their own one-time tokens), and never writes it into
   messages, results, errors or logs.
-- **The plugin's name and version** (`X-Converter-Studio-Client: dify/0.1.0`), which Converter Studio
+- **The plugin's name and version** (`X-Converter-Studio-Client: dify/0.2.0`), which Converter Studio
   records with each conversion to count how its integrations are used. It carries nothing about
   you, your workspace or your files.
 

@@ -42,6 +42,8 @@ CONVERSION_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 # Statuses a conversion stays in until someone acts (or never leaves).
 SETTLED = {"done", "failed", "expired", "canceled", "quoted"}
+# Statuses of a conversion that ended without a result.
+ENDED = ("failed", "expired", "canceled")
 
 Message = Any  # dify_plugin's ToolInvokeMessage
 
@@ -271,6 +273,51 @@ def conversion_id_of(value: Any) -> str:
 # --- A conversion --------------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class Payload:
+    """What a conversion starts from: a file's bytes (read once, uploaded for each conversion)
+    or a link Converter Studio downloads itself."""
+
+    name: str
+    content: bytes | None = None
+    url: str | None = None
+
+
+def payload_of(client: Client, source: Source) -> Payload:
+    if source.file is not None:
+        return Payload(name=source.name, content=read_dify_file(client, source.file))
+    return Payload(name=source.name, url=source.url)
+
+
+def upload(client: Client, payload: Payload) -> tuple[str, str | None]:
+    """Uploads a payload's bytes: the upload's ID, and the format Converter Studio found."""
+    uploaded = client.upload(payload.name, payload.content or b"")
+    found = uploaded.get("format")
+    return str(uploaded["id"]), found if isinstance(found, str) and found else None
+
+
+def create_conversion(
+    client: Client,
+    payload: Payload,
+    target: str,
+    options: Mapping[str, Any] | None,
+    settings: Settings,
+    *,
+    upload_id: str | None = None,
+) -> dict[str, Any]:
+    """Starts a conversion of a payload (`upload_id`: its bytes, uploaded already)."""
+    body: dict[str, Any] = {"to": target, "maxCredits": settings.max_credits}
+    if options:
+        body["options"] = dict(options)
+    if payload.content is not None:
+        body["uploadId"] = upload_id or upload(client, payload)[0]
+    else:
+        body["url"] = payload.url
+    # One key for this call: if the request is sent again (a lost connection, a busy server),
+    # Converter Studio returns the conversion it already made instead of a second one.
+    return client.create_conversion(body, f"dify-{uuid.uuid4().hex}")
+
+
 def start_conversion(
     client: Client,
     source: Source,
@@ -278,18 +325,7 @@ def start_conversion(
     options: Mapping[str, Any] | None,
     settings: Settings,
 ) -> dict[str, Any]:
-    body: dict[str, Any] = {"to": target, "maxCredits": settings.max_credits}
-    if options:
-        body["options"] = dict(options)
-    if source.file is not None:
-        content = read_dify_file(client, source.file)
-        uploaded = client.upload(source.name, content)
-        body["uploadId"] = uploaded["id"]
-    else:
-        body["url"] = source.url
-    # One key for this call: if the request is sent again (a lost connection, a busy server),
-    # Converter Studio returns the conversion it already made instead of a second one.
-    return client.create_conversion(body, f"dify-{uuid.uuid4().hex}")
+    return create_conversion(client, payload_of(client, source), target, options, settings)
 
 
 def wait_for(client: Client, view: dict[str, Any], seconds: int) -> dict[str, Any]:
@@ -390,6 +426,25 @@ def describe_conversion(view: Mapping[str, Any]) -> str:
     )
 
 
+def ended_error(view: Mapping[str, Any], hint: str | None = None) -> ConverterStudioError:
+    """The error of a conversion that ended without a result (failed, expired or canceled)."""
+    status = str(view.get("status"))
+    conversion_id = view.get("id")
+    error = view.get("error") if isinstance(view.get("error"), Mapping) else {}
+    fallback = {
+        "failed": "The conversion did not succeed; it used no credits.",
+        "expired": "The result was deleted after its time ran out (6 hours).",
+        "canceled": "The conversion was canceled; it used no credits.",
+    }.get(status, "The conversion did not succeed; it used no credits.")
+    code = error.get("code") if isinstance(error.get("code"), str) else status
+    return ConverterStudioError(
+        error.get("message") or fallback,
+        code=code,
+        hint=hint or hint_for(code) or ("Convert the file again." if status == "expired" else None),
+        conversion_id=str(conversion_id) if conversion_id else None,
+    )
+
+
 def outcome(
     tool: Any,
     client: Client,
@@ -398,27 +453,24 @@ def outcome(
     *,
     waited: int,
     describe: Describe = describe_conversion,
+    content: bytes | None = None,
+    as_text: bool = False,
+    extra: Mapping[str, Any] | None = None,
 ) -> Iterator[Message]:
-    """The messages for where a conversion stands: its file, or what to do next."""
+    """The messages for where a conversion stands: its file, or what to do next.
+
+    `content`: the result, when it has been downloaded already. `as_text`: the result is text
+    (TXT, Markdown, CSV) that also comes back as the tool's text. `extra`: more fields for the
+    JSON message of a finished conversion."""
     status = str(view.get("status"))
     conversion_id = view.get("id")
     if status == "done":
-        yield from delivered(tool, client, view, describe)
-        return
-    if status in ("failed", "expired", "canceled"):
-        error = view.get("error") if isinstance(view.get("error"), Mapping) else {}
-        fallback = {
-            "failed": "The conversion did not succeed; it used no credits.",
-            "expired": "The result was deleted after its time ran out (6 hours).",
-            "canceled": "The conversion was canceled; it used no credits.",
-        }[status]
-        code = error.get("code") if isinstance(error.get("code"), str) else status
-        raise ConverterStudioError(
-            error.get("message") or fallback,
-            code=code,
-            hint=hint_for(code) or ("Convert the file again." if status == "expired" else None),
-            conversion_id=str(conversion_id) if conversion_id else None,
+        yield from delivered(
+            tool, client, view, describe, content=content, as_text=as_text, extra=extra
         )
+        return
+    if status in ENDED:
+        raise ended_error(view)
     if status == "quoted":
         credits = view.get("credits")
         price = f"{credits} credit" if credits == 1 else f"{credits} credits"
@@ -460,7 +512,14 @@ def outcome(
 
 
 def delivered(
-    tool: Any, client: Client, view: Mapping[str, Any], describe: Describe
+    tool: Any,
+    client: Client,
+    view: Mapping[str, Any],
+    describe: Describe,
+    *,
+    content: bytes | None = None,
+    as_text: bool = False,
+    extra: Mapping[str, Any] | None = None,
 ) -> Iterator[Message]:
     """A finished conversion: its file as a Dify file (or a link to a file too large for Dify)."""
     conversion_id = view.get("id")
@@ -482,24 +541,31 @@ def delivered(
             f"{view.get('expiresAt')}."
         )
         yield tool.create_link_message(download_url)
-        yield tool.create_json_message({**summary(view), "download_url": download_url})
+        yield tool.create_json_message(
+            {**summary(view), **(extra or {}), "download_url": download_url}
+        )
         yield from variables(tool, status="done", conversion_id=conversion_id, credits=credits)
         return
-    try:
-        result = client.download(download_url, MAX_RESULT_BYTES)
-    except ConverterStudioError as error:
-        raise still_there(error, view) from None
-    if target == "txt" and len(result.content) <= MAX_TEXT_BYTES:
-        text = result.content.decode("utf-8", errors="replace").lstrip("\ufeff")
-        yield tool.create_text_message(text)
+    if content is None:
+        try:
+            content = client.download(download_url, MAX_RESULT_BYTES).content
+        except ConverterStudioError as error:
+            raise still_there(error, view) from None
+    if (as_text or target == "txt") and len(content) <= MAX_TEXT_BYTES:
+        yield tool.create_text_message(decode_text(content))
     else:
         yield tool.create_text_message(describe(view))
-    yield tool.create_json_message(summary(view))
+    yield tool.create_json_message({**summary(view), **(extra or {})})
     yield from variables(tool, status="done", conversion_id=conversion_id, credits=credits)
     yield tool.create_blob_message(
-        blob=result.content,
+        blob=content,
         meta={"mime_type": mime_type(target, name), "filename": name},
     )
+
+
+def decode_text(content: bytes) -> str:
+    """A text result as text (UTF-8, without a byte order mark)."""
+    return content.decode("utf-8", errors="replace").lstrip("\ufeff")
 
 
 def failure(tool: Any, error: ConverterStudioError, settings: Settings) -> Iterator[Message]:
